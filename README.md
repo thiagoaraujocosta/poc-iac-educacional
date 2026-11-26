@@ -3,14 +3,56 @@
 Prova de conceito do TCC "Proposta de arquitetura automatizada via Infraestrutura como Código para
 modernização de infraestruturas tecnológicas em ambientes educacionais" (Engenharia da Computação,
 Impacta, 2026). Ela cobre as quatro camadas da arquitetura (rede, computação, armazenamento e
-segurança) e traz o instrumental para medir, de forma comparativa, o processo manual e o automatizado.
+segurança) e traz o instrumental para medir o procedimento automatizado e compará-lo com um *baseline*
+imperativo (script sem IaC). O código foi executado de ponta a ponta no GitHub Actions; os resultados
+estão resumidos abaixo e documentados em `resultados/` e `docs/STATUS_VERIFICACAO.md`.
 
 > **Aviso:** todos os valores, nomes, domínios e senhas deste repositório são **fictícios** e servem apenas
 > para demonstração. Não use nenhum deles em produção. Os arquivos de segredos reais (`vault.yml`,
 > `terraform.tfvars`, state) estão no `.gitignore`.
 
-> **Estado de validação:** consulte `docs/STATUS_VERIFICACAO.md`. Este repositório não contém resultados
-> de medição: qualquer número apresentado no TCC deve vir de execuções reais registradas em `medicao/resultados/`.
+## Resultados em resumo
+
+Os dados brutos (CSV) estão em `resultados/`; a leitura completa, com as ressalvas, está no Capítulo 6 do TCC.
+**O estado de cada verificação está em `docs/STATUS_VERIFICACAO.md`.** A versão deste repositório citada no TCC é a tag `v1.0-tcc`.
+
+**Conjuntos de execuções (não se misturam):**
+
+| Conjunto | Procedimento | Máquina | Execuções |
+|---|---|---|---|
+| Medições principais do IaC | OpenTofu + Ansible, 16 conjuntos de 10 execuções (12 cenários com cache de imagens e 4 deles repetidos sem cache; 2 dos 14 cenários não couberam na máquina) | 2 vCPU, 7,9 GB, Docker 28.0.4 | **160** |
+| *Baseline* imperativo | Script `baseline_imperativo.sh`, 3 portes, com e sem cache, 10 execuções cada | 2 vCPU, 7,9 GB | **60** |
+| Teste de deriva | 10 alterações manuais x 10 repetições (porte pequeno) | 2 vCPU | 100 verificações |
+| Segurança plantada | 6 deficiências x 5 ferramentas | CI | 30 verificações |
+| Replicação 1 | IaC (8 cenários) e *baseline* (3 portes) | 4 vCPU, 16 GB, Docker 29.4.2 | 80 + 30 |
+| Replicação 2 | IaC (mesmos 8 cenários), com o código corrigido | 4 vCPU, 16 GB | 80 |
+| Validações do gateway | 2 cenários x 3 execuções e porte pequeno com 10 execuções e deriva | 4 vCPU | 6 + 10 |
+
+**Quem é comparado com quem:** a comparação de tempo entre IaC e *baseline* (Mann-Whitney e delta de Cliff) usa apenas
+as **60 execuções do IaC no cenário completo com N = 1** (3 portes, com e sem cache), contra as **60 do *baseline***.
+As outras 100 execuções do IaC (N > 1 e perfil leve) medem escalabilidade e **não têm *baseline* correspondente**.
+O *baseline* foi escrito depois das medições do IaC; por isso H1 e H2 são exploratórias, e não direcionais.
+
+**O que se observou:**
+
+- **Tempo:** o IaC não foi mais rápido que o *baseline*: ficou de 4,6 a 17,1 s mais lento em 5 das 6 condições
+  (todas as diferenças significativas; o porte grande sem cache foi 8,5 s mais rápido). Na replicação de 4 vCPU,
+  5 das 6 comparações também foram mais lentas, e o porte pequeno mudou de sinal entre as duas replicações.
+- **Falhas, idempotência e consistência (IaC, 160 execuções):** nenhuma falha; 160 de 160 idempotentes; 16 de 16
+  conjuntos com um único estado final. O script imperativo falha em 5 de 7 passos ao ser reexecutado sobre o ambiente existente.
+- **Limitação - deriva:** o plano detectou **70 de 100** alterações manuais. Não detecta alterações internas ao contêiner,
+  estados transitórios (pausa) nem vínculos extras de rede, e duas remediações (limite de memória do MariaDB e
+  desconexão de rede) não convergem em uma única aplicação.
+- **Limitação - segurança:** as ferramentas de análise estática detectaram **1 de 6** deficiências plantadas (apenas a
+  senha em texto puro, pelo gitleaks); Trivy e Checkov não têm regras para o provedor Docker.
+- **Tempo de uma pessoa:** não foi medido. `medicao/klm_estimativa.py` o estima pelo modelo KLM (16 a 35 minutos),
+  como estimativa, sem erros humanos.
+- **Replicação em outro ambiente:** com Docker 29, a idempotência falhou (0 de 80) porque o módulo não declarava o
+  gateway das redes; o módulo foi corrigido e a segunda replicação teve 80 de 80 idempotentes. As medições principais
+  usaram Docker 28 e o código anterior a essa correção.
+
+Os resultados valem para um ambiente de contêineres controlado e para parâmetros derivados por regra do Censo Escolar;
+não devem ser generalizados para redes escolares reais.
 
 ## Arquitetura
 
@@ -51,8 +93,8 @@ A matriz completa está em `docs/mapeamento_camadas.md`.
 | Ferramenta | Versão alvo |
 |---|---|
 | Docker Engine ou Docker Desktop | 24 ou superior |
-| Terraform | 1.6 a 1.x (o pipeline usa 1.9.8; ainda não executado localmente) |
-| OpenTofu (alternativa) | 1.6 ou superior |
+| Terraform | 1.6 a 1.x (HashiCorp Terraform **não** foi executado; as medições usaram OpenTofu) |
+| OpenTofu | 1.6 ou superior (medições: 1.13.1 e 1.13.2) |
 | Ansible (ansible-core) | 2.15 ou superior, em Linux ou WSL |
 | Coleções Ansible | `community.docker` >= 3.10, `community.general` >= 9, `community.crypto` >= 2.20 |
 | Python | 3.10 ou superior; SDK `docker` (`pip install docker`); `pandas` para a análise |
@@ -90,8 +132,9 @@ cd ../terraform && terraform destroy
 Para mais escolas, edite `terraform.tfvars` (modelo em `terraform.tfvars.example`) e rode o playbook uma vez por
 escola. Para menos memória, use `habilitar_moodle = false` (não cria MariaDB nem Moodle) ou o perfil `leve`.
 
-**Antes da primeira execução**, confirme no registro cada tag de imagem (`terraform/modules/escola/variables.tf`
-e `ansible/group_vars/all/vars.yml`). As tags não foram verificadas nesta máquina.
+As tags de imagem (`terraform/modules/escola/variables.tf` e `ansible/group_vars/all/vars.yml`) foram usadas nas
+execuções de 2026; as versões exatas das ferramentas estão em `resultados/versoes.txt`. As imagens Bitnami estão em
+`bitnamilegacy` (sem atualizações): adequadas a laboratório, não a produção.
 
 ### Política de segredos
 
@@ -102,9 +145,10 @@ e `ansible/group_vars/all/vars.yml`). As tags não foram verificadas nesta máqu
 | Senha do Vault | Arquivo fora do repositório ou variável de CI do tipo File | Nunca no Git |
 | Exemplo | `vault.yml.exemplo` | Valores fictícios, autorizado no `.gitleaks.toml` |
 
-## Pipeline (GitLab CI)
+## Pipeline (GitLab CI, definição equivalente)
 
-`.gitlab-ci.yml` define: `validate` (fmt, validate, tflint, trivy config, ansible-lint, yamllint, gitleaks),
+O pipeline **executado** neste trabalho é o do GitHub Actions (seção final). O arquivo `.gitlab-ci.yml` é uma
+definição equivalente para GitLab, mantida como referência e **não executada**. Ele define: `validate` (fmt, validate, tflint, trivy config, ansible-lint, yamllint, gitleaks),
 `plan` (`-detailed-exitcode`, artefato do plano), `aprovacao` (job manual em ambiente protegido; há comentário
 sobre a alternativa OPA/Conftest para equipes de uma pessoa), `apply` e o job agendado `drift-check`, que falha
 quando o `plan` retorna código 2. Requer runner com acesso ao soquete do Docker e diretório persistente para o state.
@@ -139,10 +183,14 @@ teste de Mann-Whitney com delta de Cliff entre grupos. Novos campos opcionais po
 `backup_frequencia`); todos têm padrão que preserva o comportamento anterior. Para mais de 16 escolas, use um
 `rede_base_escolas` maior (os cenários usam `10.64.0.0/12`).
 
-**Estado:** os cenários e a análise estatística foram executados/testados; nenhuma medição de infraestrutura foi
-executada (sem Docker, Terraform nem Ansible nesta máquina). Veja `docs/STATUS_VERIFICACAO.md`.
+**Estado:** os cenários foram gerados a partir dos dados reais, e as medições de infraestrutura foram executadas no
+GitHub Actions (ver "Resultados em resumo" e "Execução no GitHub Actions"). Veja `docs/STATUS_VERIFICACAO.md`.
 
-## Como reproduzir as medições
+## Scripts locais de medição (desenho original)
+
+As medições do TCC foram executadas pelo GitHub Actions com `medicao/executar_cenario.sh` (fluxos `medicao.yml` e
+`baseline.yml`). Os scripts abaixo (`executar_medicao.sh`, `replicacao.sh` e o modo `--iac/--manual` do `analise.py`)
+são do desenho original, para execução local, e **não foram usados nas medições apresentadas**.
 
 Pré-requisitos: ambiente funcional, imagens já baixadas, vault criado (`VAULT_PASSWORD_FILE` opcional).
 
@@ -165,8 +213,18 @@ que o `plan` enxerga e o que não enxerga; o script não pressupõe o resultado.
 
 ## Limitações
 
-- **Não executada:** até o momento desta entrega, a PoC foi apenas escrita e validada estaticamente onde
-  possível. Veja `docs/STATUS_VERIFICACAO.md`.
+- **Deriva parcial:** o plano detectou 70 de 100 alterações manuais; não vê alterações internas ao contêiner, estados
+  transitórios e vínculos extras de rede, e duas remediações não convergem em um único `apply`.
+- **Segurança estática limitada:** 1 de 6 deficiências plantadas foi detectada, porque Trivy e Checkov não têm regras
+  para o provedor Docker. Regras próprias (política como código, por exemplo OPA/Conftest) seriam necessárias e não foram avaliadas.
+- **Tempo:** o IaC não reduziu o tempo de primeira criação em relação ao *baseline* imperativo; a vantagem observada
+  está na idempotência e na detecção de deriva.
+- ***Baseline* posterior ao IaC:** o script foi escrito depois das medições do IaC, para uma única escola, e mede o
+  tempo de máquina, não o de uma pessoa (estimado por KLM, sem erros humanos).
+- **Dependência da versão do Docker:** a idempotência falhou com o Docker 29 até o gateway das redes ser declarado;
+  as medições principais usaram Docker 28.
+- **Variabilidade entre máquinas do CI:** as medianas do mesmo código variaram de 0,81 a 1,42 vez entre duas
+  replicações; a causa não foi investigada.
 - **Imagens de terceiros:** o Bitnami moveu suas imagens versionadas para `bitnamilegacy` (sem atualizações), e as
   imagens `osixia/openldap` estão sem manutenção. Adequado a laboratório; para produção, avalie alternativas mantidas.
 - **State e segredos:** o state local contém a chave privada do certificado e as senhas geradas. Em uso real, use
@@ -176,8 +234,9 @@ que o `plan` enxerga e o que não enxerga; o script não pressupõe o resultado.
   pelo Ansible; reexecutar o playbook cobre esse caso.
 - **Docker local, não uma nuvem:** tempos e escala refletem um único host. A rede `pedagogica` contém apenas o ponto
   de entrada (Nginx); não há estações de aula simuladas.
-- **Moodle atrás do proxy:** a combinação `MOODLE_HOST` com porta e `MOODLE_REVERSEPROXY` deve ser confirmada na
-  primeira execução (URL de instalação e redirecionamentos).
+- **Moodle atrás do proxy:** o Moodle respondia erro 500 quando o `Host` da requisição coincidia com o do `wwwroot`
+  (modo proxy reverso); o proxy deixou de repassar o cabeçalho `Host`, o domínio padrão é `escola.local`, e os testes de
+  fumaça usam `--resolve`.
 - **Medições:** o tempo de autoria do código IaC e a curva de aprendizado do operador manual não entram nos tempos.
 
 ## Estrutura

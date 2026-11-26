@@ -135,8 +135,7 @@ variable "rotulos" {
   default     = {}
 }
 
-# Tags fixadas. VERIFIQUE a existência de cada tag no registro antes de executar:
-# a PoC ainda não foi executada nesta máquina. O Bitnami migrou imagens versionadas
+# Tags fixadas, usadas nas execuções de 2026 (versões em resultados/versoes.txt). O Bitnami migrou imagens versionadas
 # para o repositório "bitnamilegacy"; troque por outra imagem mantida se preferir.
 variable "imagens" {
   description = "Imagens de contêiner com tag fixa."

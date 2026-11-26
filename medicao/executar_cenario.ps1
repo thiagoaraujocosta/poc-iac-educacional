@@ -7,7 +7,8 @@
     Grava três CSV (tempos, idempotência, consistência) com as mesmas colunas da versão bash.
     Requer Python (utils_cenario.py), Docker, Terraform/OpenTofu (-TfBin tofu) e WSL com Ansible.
     No perfil leve o Ansible roda apenas o papel do proxy (tag "proxy").
-    NÃO foi executado nesta máquina (sem Docker/Terraform); apenas o analisador de sintaxe foi usado.
+    Esta versão em PowerShell NÃO foi executada (só o analisador de sintaxe foi usado); as medições do TCC rodaram a versão bash
+    (executar_cenario.sh) no GitHub Actions.
 .EXAMPLE
     .\executar_cenario.ps1 -Cenario ..\cenarios\leve_n05.tfvars.json -Repeticoes 10
 #>
