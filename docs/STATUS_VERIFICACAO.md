@@ -1,6 +1,6 @@
 # Status de verificação
 
-Última atualização: 26/11/2026 (versão do TCC enviada ao professor em 06/11/2026; tag `v1.0-tcc`).
+Última atualização: 26/11/2026 (versão final: tag `v1.1-tcc`; a `v1.0-tcc` é a versão enviada ao professor em 06/11/2026).
 Este documento registra, sem otimismo, o que foi executado, o que foi verificado e o que continua sem validação.
 Ele **substitui** o registro de 29/09/2026, quando nada havia sido executado (resumo no fim, como histórico).
 

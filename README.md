@@ -14,7 +14,7 @@ estão resumidos abaixo e documentados em `resultados/` e `docs/STATUS_VERIFICAC
 ## Resultados em resumo
 
 Os dados brutos (CSV) estão em `resultados/`; a leitura completa, com as ressalvas, está no Capítulo 6 do TCC.
-**O estado de cada verificação está em `docs/STATUS_VERIFICACAO.md`.** A versão deste repositório citada no TCC é a tag `v1.0-tcc`.
+**O estado de cada verificação está em `docs/STATUS_VERIFICACAO.md`.** A versão final deste repositório é a tag `v1.1-tcc`; a `v1.0-tcc` é a versão enviada ao professor em 06/11/2026, anterior à atualização deste README e do `STATUS_VERIFICACAO.md`.
 
 **Conjuntos de execuções (não se misturam):**
 
